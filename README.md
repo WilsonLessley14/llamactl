@@ -64,6 +64,10 @@ choose another. To change it, create your own with that name:
   `llamactl mlx-update` installs or upgrades it. Versions are locked in
   `~/.config/llamactl/mlx/uv.lock`; the previous lock is `uv.lock.prev`.
 
+## Benchmarks
+
+[`bench/`](bench/README.md) compares profiles and records results in a CSV file.
+
 ## Install
 
 Import `modules.darwin.llamactl` from this flake into a nix-darwin host. It
