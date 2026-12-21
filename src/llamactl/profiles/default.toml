@@ -1,0 +1,16 @@
+# Which model to load: a file in the models directory, without ".gguf".
+model = "Qwen3.6-27B-Q8_0"
+
+# Passed to llama-server as --name value. true -> --name, false -> --no-name.
+[flags]
+gpu-layers = 99
+
+# Two slots: one for the pi orchestrator, one for its builder.
+parallel = 2
+# With kv-unified this is one shared buffer: either slot may use up to all of
+# it, but both together cannot exceed it. Without kv-unified, an explicit
+# "parallel" makes llama-server divide ctx-size evenly between the slots.
+ctx-size = 128000
+kv-unified = true
+# Sticky slot routing depends on this, so it is pinned.
+slot-prompt-similarity = 0.1

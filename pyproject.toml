@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "llamactl"
+version = "0.1.0"
+description = "Manage local GGUF models, llama-server profiles and the server itself"
+requires-python = ">=3.12"
+
+[project.scripts]
+llamactl = "llamactl.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+llamactl = ["dashboard/*", "profiles/*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
