@@ -1,4 +1,4 @@
-{ lib, python3Packages, llama-cpp, curl }:
+{ lib, python3Packages, llama-cpp, curl, uv }:
 
 python3Packages.buildPythonApplication {
   pname = "llamactl";
@@ -14,7 +14,9 @@ python3Packages.buildPythonApplication {
   __darwinAllowLocalNetworking = true; # download tests use a localhost server
 
   # launchd starts us with a minimal PATH.
-  makeWrapperArgs = [ "--prefix" "PATH" ":" (lib.makeBinPath [ llama-cpp curl ]) ];
+  makeWrapperArgs = [ "--prefix" "PATH" ":" (lib.makeBinPath [ llama-cpp curl uv ]) ];
+
+  passthru = { inherit llama-cpp; };
 
   meta.mainProgram = "llamactl";
 }

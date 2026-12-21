@@ -1,5 +1,6 @@
 """Every decision llamactl makes, as pure functions. No I/O in this module."""
 
+import json
 import re
 import tomllib
 from dataclasses import dataclass
@@ -9,6 +10,11 @@ HOST = "127.0.0.1"
 PORT = 8080
 BASE_URL = f"http://{HOST}:{PORT}"
 DEFAULT_PROFILE = "default"
+# mlx_lm.server only serves its own model under this name; llama-server takes any.
+MODEL_ID = "default_model"
+
+# Engine name -> server program.
+ENGINES = {"llama.cpp": "llama-server", "mlx": "mlx_lm.server"}
 
 # Flags llamactl sets itself; a profile setting them would break start/status.
 RESERVED_FLAGS = frozenset({"model", "host", "port", "metrics", "slots", "path"})
@@ -25,6 +31,7 @@ class Profile:
     name: str
     model: str
     flags: dict[str, FlagValue]
+    engine: str = "llama.cpp"
 
 
 @dataclass(frozen=True)
@@ -48,7 +55,7 @@ def parse_profile(name: str, text: str) -> Profile:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
         raise fail(str(e)) from e
-    if unknown := sorted(data.keys() - {"model", "flags"}):
+    if unknown := sorted(data.keys() - {"engine", "model", "flags"}):
         raise fail(f"unknown keys: {', '.join(unknown)} (server flags go under [flags])")
 
     model = data.get("model")
@@ -56,17 +63,21 @@ def parse_profile(name: str, text: str) -> Profile:
         raise fail("'model' must be set to a model name")
     check_name("model", model)
 
+    engine = data.get("engine", "llama.cpp")
+    if engine not in ENGINES:
+        raise fail(f"'engine' must be one of: {', '.join(ENGINES)}")
+
     flags = data.get("flags", {})
     if not isinstance(flags, dict):
         raise fail("'flags' must be a table")
     for flag, value in flags.items():
         if not re.fullmatch(r"[a-z][a-z0-9-]+", flag):
-            raise fail(f"flag '{flag}' must be a long llama-server flag without dashes in front")
+            raise fail(f"flag '{flag}' must be a long server flag without dashes in front")
         if flag in RESERVED_FLAGS:
             raise fail(f"flag '{flag}' is set by llamactl")
         if not isinstance(value, (bool, int, float, str)):
             raise fail(f"flag '{flag}' must be a string, number or boolean")
-    return Profile(name, model, flags)
+    return Profile(name, model, flags, engine)
 
 
 def render_flags(flags: dict[str, FlagValue]) -> list[str]:
@@ -82,7 +93,10 @@ def render_flags(flags: dict[str, FlagValue]) -> list[str]:
 
 
 def server_args(profile: Profile, model_path: str, dashboard: str) -> list[str]:
-    """Arguments for llama-server, without the program itself."""
+    """Arguments for the profile's server, without the program itself."""
+    if profile.engine == "mlx":
+        address = ["--host", HOST, "--port", str(PORT)]
+        return ["--model", model_path, *address, *render_flags(profile.flags)]
     return [
         "--model", model_path,
         "--host", HOST,
@@ -119,6 +133,10 @@ def model_name_from_url(url: str) -> str:
     return check_name("model", name)
 
 
+def is_hf_repo(source: str) -> bool:
+    return re.fullmatch(r"[A-Za-z0-9][\w.-]*/[A-Za-z0-9][\w.-]*", source) is not None
+
+
 def parse_remote_file(headers: str) -> RemoteFile:
     """Hugging Face sends the real file's size and SHA-256 on its redirect."""
     size = re.search(r"^x-linked-size:\s*(\d+)\s*$", headers, re.IGNORECASE | re.MULTILINE)
@@ -144,7 +162,7 @@ def check_download(is_gguf: bool, size: int, sha256: str | None, remote: RemoteF
 
 def merge_pi_models(existing: dict, ctx: int | None) -> dict:
     """Set our provider in pi's models.json, leaving other providers alone."""
-    model: dict = {"id": "local"}
+    model: dict = {"id": MODEL_ID, "name": "local"}
     if ctx is not None:
         model["contextWindow"] = ctx
     provider = {
@@ -156,6 +174,36 @@ def merge_pi_models(existing: dict, ctx: int | None) -> dict:
     return {**existing, "providers": {**existing.get("providers", {}), "llama-cpp": provider}}
 
 
+def tool_check_request() -> dict:
+    """A small request that a working setup answers with one specific tool call."""
+    path = {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}
+    return {
+        "model": MODEL_ID,
+        "max_tokens": 200,
+        "temperature": 0,
+        "chat_template_kwargs": {"enable_thinking": False},
+        "messages": [{"role": "user", "content": "Read the file flake.nix"}],
+        "tools": [
+            {
+                "type": "function",
+                "function": {"name": "read", "description": "Read a file", "parameters": path},
+            }
+        ],
+    }
+
+
+def verify_tool_reply(reply: dict) -> None:
+    try:
+        call = reply["choices"][0]["message"]["tool_calls"][0]["function"]
+        ok = call["name"] == "read" and json.loads(call["arguments"])["path"] == "flake.nix"
+    except (KeyError, IndexError, TypeError, ValueError):
+        ok = False
+    if not ok:
+        raise LlamactlError(
+            f"the model did not return a usable tool call: {json.dumps(reply)[:500]}"
+        )
+
+
 def parse_launchd_pid(output: str) -> int | None:
     match = re.search(r'"PID" = (\d+);', output)
     return int(match[1]) if match else None
@@ -164,6 +212,11 @@ def parse_launchd_pid(output: str) -> int | None:
 def is_running_config(command: str, args: list[str]) -> bool:
     """Whether a process's command line (from ps) was started with these args."""
     return command.strip().endswith(" " + " ".join(args))
+
+
+def program_of(command: str) -> str:
+    """The program in a llama-server command line, which starts with --model."""
+    return command.strip().split(" --model ", 1)[0]
 
 
 def gb(size: int) -> str:

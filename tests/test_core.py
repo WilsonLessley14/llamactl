@@ -22,13 +22,14 @@ def test_parse_profile_and_render():
     "text, message",
     [
         ("model = ", "profile 'p'"),
+        ('model = "m"\nengine = "vllm"', "'engine' must be one of"),
         ("[flags]", "'model' must be set"),
         ('model = "../../etc"', "invalid model name"),
         ('model = "m"\nctx-size = 1', "unknown keys: ctx-size"),
         ('model = "m"\nflags = 1', "must be a table"),
         ('model = "m"\n[flags]\nport = 1', "set by llamactl"),
-        ('model = "m"\n[flags]\nctx_size = 1', "long llama-server flag"),
-        ('model = "m"\n[flags]\nm = "x"', "long llama-server flag"),
+        ('model = "m"\n[flags]\nctx_size = 1', "long server flag"),
+        ('model = "m"\n[flags]\nm = "x"', "long server flag"),
         ('model = "m"\n[flags]\nlora = ["a"]', "string, number or boolean"),
     ],
 )
@@ -98,8 +99,10 @@ def test_merge_pi_models_keeps_other_providers():
     before = {"x": 1, "providers": {"other": {"a": 1}, "llama-cpp": {"old": 1}}}
     after = core.merge_pi_models(before, 10)
     assert after["x"] == 1 and after["providers"]["other"] == {"a": 1}
-    assert after["providers"]["llama-cpp"]["models"] == [{"id": "local", "contextWindow": 10}]
-    assert core.merge_pi_models({}, None)["providers"]["llama-cpp"]["models"] == [{"id": "local"}]
+    assert after["providers"]["llama-cpp"]["models"] == [
+        {"id": "default_model", "name": "local", "contextWindow": 10}
+    ]
+    assert "contextWindow" not in str(core.merge_pi_models({}, None))
 
 
 def test_parse_launchd_pid():
@@ -111,3 +114,39 @@ def test_is_running_config():
     assert core.is_running_config("/nix/x/llama-server --a 1 --b\n", ["--a", "1", "--b"])
     assert not core.is_running_config("/nix/x/llama-server --a 1 --b\n", ["--a", "2", "--b"])
     assert not core.is_running_config("/nix/x/llama-server --z --a 1", ["--b"])
+
+
+def test_mlx_server_args():
+    p = core.parse_profile("p", 'engine = "mlx"\nmodel = "M-8bit"\n[flags]\nprompt-cache-size = 2')
+    assert core.server_args(p, "/m", "/dash") == [
+        "--model", "/m", "--host", core.HOST, "--port", str(core.PORT), "--prompt-cache-size", "2",
+    ]  # fmt: skip
+
+
+def test_is_hf_repo():
+    assert core.is_hf_repo("mlx-community/Qwen3.6-27B-8bit")
+    for bad in ["https://h/o/r", "../x", "a/b/c", "plain", "a/..", "-o/r"]:
+        assert not core.is_hf_repo(bad)
+
+
+def tool_reply(name, arguments):
+    call = {"function": {"name": name, "arguments": arguments}}
+    return {"choices": [{"message": {"tool_calls": [call]}}]}
+
+
+def test_verify_tool_reply():
+    core.verify_tool_reply(tool_reply("read", '{"path": "flake.nix"}'))
+    for bad in [
+        {},
+        {"choices": [{"message": {"content": "<tool_call>read"}}]},
+        {"choices": [{"message": {"tool_calls": []}}]},
+        tool_reply("read", "not json"),
+        tool_reply("read", "[]"),
+        tool_reply("write", '{"path": "flake.nix"}'),
+    ]:
+        with pytest.raises(LlamactlError, match="usable tool call"):
+            core.verify_tool_reply(bad)
+
+
+def test_program_of():
+    assert core.program_of("/nix/x y/llama-server --model /m --port 1\n") == "/nix/x y/llama-server"

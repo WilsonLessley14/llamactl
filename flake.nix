@@ -6,7 +6,7 @@
     flake-parts.url = "github:hercules-ci/flake-parts";
   };
 
-  outputs = inputs@{ flake-parts, ... }:
+  outputs = inputs@{ self, flake-parts, ... }:
     flake-parts.lib.mkFlake { inherit inputs; } {
       imports = [ flake-parts.flakeModules.modules ];
       systems = [ "aarch64-darwin" ];
@@ -19,10 +19,11 @@
       };
 
       flake.modules.darwin.llamactl = { pkgs, lib, ... }: let
-        # Built with the host's pkgs, so the host decides the llama.cpp version.
-        llamactl = pkgs.callPackage ./nix/package.nix { };
+        # From this flake's nixpkgs, not the host's, so llama.cpp can be updated
+        # without touching the rest of the system.
+        llamactl = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
       in {
-        environment.systemPackages = [ llamactl pkgs.llama-cpp ];
+        environment.systemPackages = [ llamactl llamactl.llama-cpp ];
 
         # A fixed entry point: model and flags come from the active profile, so
         # changing them needs `llamactl restart`, not a rebuild.

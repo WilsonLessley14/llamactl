@@ -153,3 +153,43 @@ def test_setup_harness_replaces_store_symlink(run, paths, tmp_path):
     assert providers["llama-cpp"]["models"][0]["contextWindow"] == 128000
     assert "other" in providers
     assert store.read_text() == '{"providers": {"other": {}}}'
+
+
+def fake_program(paths, name, script):
+    program = paths.mlx_venv / "bin" / name
+    program.parent.mkdir(parents=True, exist_ok=True)
+    program.write_text("#!/bin/sh\n" + script)
+    program.chmod(0o755)
+
+
+def test_mlx_model_and_profile(run, paths, capsys, monkeypatch):
+    assert run("pull", "owner/M-8bit") == 1
+    assert "llamactl mlx-update" in capsys.readouterr().err
+
+    # Called as: hf download REPO --local-dir DIR
+    fake_program(
+        paths, "hf", 'mkdir -p "$4"; echo {} >"$4/config.json"; echo x >"$4/a.safetensors"'
+    )
+    assert run("pull", "owner/M-8bit") == 0
+    assert run("pull", "owner/M-8bit") == 1  # never overwrites
+    assert shell.models(paths) == [("M-8bit", 2)]
+
+    paths.profile("mlx").parent.mkdir(parents=True)
+    paths.profile("mlx").write_text('engine = "mlx"\nmodel = "M-8bit"')
+    assert run("use", "mlx") == 0
+    capsys.readouterr()
+    assert run("show") == 0
+    assert "mlx_lm.server --model" in capsys.readouterr().out
+
+    monkeypatch.setattr("builtins.input", lambda _: "y")
+    assert run("rm", "M-8bit") == 1  # in use
+    assert run("use", "default") == 1  # its model is missing
+    shell.set_active(paths, "default")
+    assert run("rm", "M-8bit") == 0
+    assert shell.models(paths) == []
+
+
+def test_failed_mlx_download_is_not_listed(run, paths):
+    fake_program(paths, "hf", 'mkdir -p "$4"; echo {} >"$4/config.json"; exit 1')
+    assert run("pull", "owner/M-8bit") == 1
+    assert shell.models(paths) == []

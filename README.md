@@ -1,7 +1,7 @@
 # llamactl
 
-Manages local GGUF models, `llama-server` settings and the server itself on
-macOS. One server runs at a time, on `127.0.0.1:8080`.
+Manages local models, server settings and the server itself on macOS, using
+llama.cpp or MLX. One server runs at a time, on `127.0.0.1:8080`.
 
 ## Models
 
@@ -11,18 +11,21 @@ file they were downloaded from.
 ```bash
 llamactl models
 llamactl pull https://huggingface.co/unsloth/Qwen3.6-27B-GGUF/resolve/main/Qwen3.6-27B-Q8_0.gguf
+llamactl pull mlx-community/Qwen3.6-27B-8bit     # MLX: a whole Hugging Face repo
 llamactl rm NAME
 ```
 
-`pull` resumes an interrupted download when run again. It checks the size and
-SHA-256 that Hugging Face publishes, and never overwrites an existing model.
+`pull` resumes an interrupted download when run again and never overwrites a
+model. For GGUF files it also checks the size and SHA-256 that Hugging Face
+publishes.
 
 ## Profiles
 
-A profile is a model plus `llama-server` flags, stored in
+A profile is a model plus server flags, stored in
 `~/.config/llamactl/profiles/NAME.toml`:
 
 ```toml
+engine = "llama.cpp"    # the default; or "mlx", which runs mlx_lm.server
 model = "Qwen3.6-27B-Q8_0"
 
 [flags]                 # --name value
@@ -47,15 +50,24 @@ choose another. To change it, create your own with that name:
 |---|---|
 | `start` / `stop` / `restart` | wait until the server is ready / gone |
 | `status` | active profile and server state; says if a restart is needed. Exits 1 unless ready |
+| `check` | ask the running server for a tool call and verify it |
 | `logs` | follow `~/Library/Logs/llamactl/server.log` (previous run: `server.prev.log`) |
 | `mem` | memory footprint (without memory-mapped weights) and system pressure |
-| `monitor` | open the dashboard |
+| `monitor` | open the dashboard (llama.cpp only) |
 | `setup-harness` | add the server to pi's `models.json`; `start` then keeps its context size current |
+
+## Updating
+
+- **llama.cpp** comes from this flake's nixpkgs, separate from the host's.
+  Point `llamactl.inputs.nixpkgs` at its own input and update that.
+- **MLX** comes from PyPI, because nixpkgs builds it without GPU support.
+  `llamactl mlx-update` installs or upgrades it. Versions are locked in
+  `~/.config/llamactl/mlx/uv.lock`; the previous lock is `uv.lock.prev`.
 
 ## Install
 
 Import `modules.darwin.llamactl` from this flake into a nix-darwin host. It
-installs `llamactl`, llama.cpp from the host's nixpkgs, and a launchd agent that
+installs `llamactl`, llama.cpp and a launchd agent that
 runs `llamactl serve`. Models and flags are deliberately not Nix options.
 
 ## Development
