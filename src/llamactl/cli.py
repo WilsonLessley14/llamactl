@@ -119,7 +119,8 @@ def cmd_mem(_: Paths, __) -> None:
     pid = shell.server_pid()
     if pid is None:
         raise LlamactlError("the server is not running")
-    # phys_footprint (dirty + compressed + wired) is the honest per-process cost.
+    # phys_footprint leaves out memory-mapped files, which is how llama-server
+    # loads weights by default, so say so rather than under-report by ~30 GB.
     footprint = subprocess.run(
         ["/usr/bin/footprint", str(pid)], check=False, capture_output=True, text=True
     )
@@ -128,6 +129,7 @@ def cmd_mem(_: Paths, __) -> None:
     )
     lines = [line for line in footprint.stdout.splitlines() if "footprint" in line.lower()]
     print("\n".join(line.strip() for line in lines[:3]) or footprint.stderr.strip())
+    print("(excludes model weights when they are memory-mapped, the default)")
     print("\n".join(pressure.stdout.strip().splitlines()[-1:]))
 
 

@@ -48,7 +48,7 @@ choose another. To change it, create your own with that name:
 | `start` / `stop` / `restart` | wait until the server is ready / gone |
 | `status` | active profile and server state; says if a restart is needed. Exits 1 unless ready |
 | `logs` | follow `~/Library/Logs/llamactl/server.log` (previous run: `server.prev.log`) |
-| `mem` | memory footprint and system pressure |
+| `mem` | memory footprint (without memory-mapped weights) and system pressure |
 | `monitor` | open the dashboard |
 | `setup-harness` | add the server to pi's `models.json`; `start` then keeps its context size current |
 
