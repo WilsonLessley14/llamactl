@@ -148,6 +148,13 @@ nohup caffeinate -i pi-implement SPEC.md > $B/watch/logs/<profile>.out 2>&1 &
 decode didn't mean a faster build: 3.8 generated about 3x the tokens. Compare
 tokens generated as well as wall time.
 
+**Baseline task 6 full build (overnight 2026-12-21/22, 8 h cap):** q36 passed core,
+shell, cli and tui (34 m, 2 h 05 m, 1 h 33 m, 2 h 12 m) and built packaging but timed
+out before review; 151 tests. q38-mtp passed core and shell (47 m, 3 h 18 m), then
+looped on cli (four builders, zero writes) and was stopped. 3.6 won despite slower
+decoding. Watch per-builder write counts: zero writes across fresh builders is the
+loop signature.
+
 ## 5. Decide and report
 
 - **Make it the default** (`llamactl use <profile> && llamactl restart`) only
