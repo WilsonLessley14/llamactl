@@ -160,9 +160,28 @@ def check_download(is_gguf: bool, size: int, sha256: str | None, remote: RemoteF
         raise LlamactlError("downloaded file does not match the published SHA-256")
 
 
+# pi's thinking levels, sent per request as chat template kwargs. Qwen3.8's
+# template takes reasoning_effort low|medium|xhigh; Qwen3.6's ignores it and
+# reads only enable_thinking ("off" turns thinking off on both).
+PI_THINKING = {
+    "reasoning": True,
+    "thinkingLevelMap": {
+        "minimal": "low", "low": "low", "medium": "medium",
+        "high": "xhigh", "xhigh": "xhigh", "max": None,
+    },
+    "compat": {
+        "thinkingFormat": "chat-template",
+        "chatTemplateKwargs": {
+            "enable_thinking": {"$var": "thinking.enabled"},
+            "reasoning_effort": {"$var": "thinking.effort", "omitWhenOff": True},
+        },
+    },
+}  # fmt: skip
+
+
 def merge_pi_models(existing: dict, ctx: int | None) -> dict:
     """Set our provider in pi's models.json, leaving other providers alone."""
-    model: dict = {"id": MODEL_ID, "name": "local"}
+    model: dict = {"id": MODEL_ID, "name": "local", **PI_THINKING}
     if ctx is not None:
         model["contextWindow"] = ctx
     provider = {

@@ -100,7 +100,7 @@ def test_merge_pi_models_keeps_other_providers():
     after = core.merge_pi_models(before, 10)
     assert after["x"] == 1 and after["providers"]["other"] == {"a": 1}
     assert after["providers"]["llama-cpp"]["models"] == [
-        {"id": "default_model", "name": "local", "contextWindow": 10}
+        {"id": "default_model", "name": "local", **core.PI_THINKING, "contextWindow": 10}
     ]
     assert "contextWindow" not in str(core.merge_pi_models({}, None))
 
@@ -150,3 +150,9 @@ def test_verify_tool_reply():
 
 def test_program_of():
     assert core.program_of("/nix/x y/llama-server --model /m --port 1\n") == "/nix/x y/llama-server"
+
+
+def test_pi_thinking_levels_map_to_template_efforts():
+    levels = core.PI_THINKING["thinkingLevelMap"]
+    assert {v for v in levels.values() if v} == {"low", "medium", "xhigh"}
+    assert levels["high"] == "xhigh"

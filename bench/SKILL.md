@@ -188,5 +188,15 @@ loop signature.
   `reasoning_effort = xhigh` (also accepts `medium` and `low`), set with the server flag
   `--reasoning-effort` (profile key `reasoning-effort`). Qwen3.6 has only
   `enable_thinking`. `--reasoning-budget N` is a hard cap for any model.
+- Thinking is set per role, per request, so test levels without new profiles:
+  `PI_THINKING_ORCHESTRATOR` (default `xhigh`), `PI_THINKING_BUILDER` and
+  `PI_THINKING_REVIEWER` (default: the orchestrator's level) on the `pi-implement`
+  command line. pi sends the level as `chat_template_kwargs`, which beats the
+  server's `--reasoning-effort`. Record it in task6.csv's `thinking` column as
+  orchestrator/builder/reviewer, e.g. `xhigh/medium/xhigh`. The task 6 runs from
+  before 20261223 used one level for all three roles.
+- Judge task 6 code by reading it, not by test count: models differ in how many
+  checks they put in one test, and `assert!(sql.contains(…))` checks count but prove
+  little.
 - KV-cache quantization (`cache-type-k/v = "q8_0"`) changes output: review any task 6
   build made with it more thoroughly before trusting it.
