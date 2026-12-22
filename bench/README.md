@@ -35,3 +35,9 @@ One row per task run, only ever appended to. Commit it with the change it measur
   only affect speed should usually keep it the same.
 - The server restarts before each round, and profiles take turns, so caches,
   heat and background work don't favour one of them.
+
+## The process
+
+`SKILL.md` is the whole evaluation process (runtime update, profiles, this bench,
+the task 6 agent build, how to decide), written as a Claude Code skill. Install it
+with `cp bench/SKILL.md ~/.claude/skills/benchmark-local-models/SKILL.md`.
