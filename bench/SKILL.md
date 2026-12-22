@@ -93,6 +93,13 @@ dominated by prompt reading, so compare `total_s` there, not tok/s.
 | **q38-mtp** | 24.3 | 30.3 | 32.7 | 34.8 | 18.9 | 15.7 |
 | q38-mtp-ngram | 25.6 | 26.8 | 53.2 | 34.8 | 18.9 | 15.5 |
 
+Run 20261222-094718 (same build) added: `q36-ub2048` (`ubatch-size = 2048`)
+read long prompts ~14% slower (119 vs 140 tok/s at 12K), same output: rejected.
+`q36-kvq8` (`cache-type-k/v = "q8_0"`) saved ~3.5 GB but no speed, and changed output:
+debug ran into the 8,192-token limit and failed. Rejected. `q38-mtp-medium` and
+`q38-mtp-low` (`reasoning-effort`) matched `q38-mtp` exactly on every task except
+debug, because only debug thinks; all passed. Their effect only shows in task 6.
+
 What that run found:
 - MTP gave ~2.5× on everything that matters.
 - n-gram on top helped rewrites but cost ~11% on new code.
