@@ -40,4 +40,5 @@ One row per task run, only ever appended to. Commit it with the change it measur
 
 `SKILL.md` is the whole evaluation process (runtime update, profiles, this bench,
 the task 6 agent build, how to decide), written as a Claude Code skill. Install it
-with `cp bench/SKILL.md ~/.claude/skills/benchmark-local-models/SKILL.md`.
+with `mkdir -p ~/.claude/skills/benchmark-local-models && ln -sf "$PWD/bench/SKILL.md"
+~/.claude/skills/benchmark-local-models/SKILL.md`, so edits land in this repo.
