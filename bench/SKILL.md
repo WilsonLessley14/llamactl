@@ -168,6 +168,13 @@ looped on cli (four builders, zero writes) and was stopped. 3.6 won despite slow
 decoding. Watch per-builder write counts: zero writes across fresh builders is the
 loop signature.
 
+**Per-role thinking, full builds (2026-12-22/23, spec 9b9b617, n=1):** low/low/low
+crashed in shell (buggy code, context overflow). medium/medium/medium was fastest to cli
+(4 h 17) but stalled on tui: builders hit pi's 16,384-token output cap while thinking
+through the whole TUI. xhigh/medium/xhigh passed core, shell, cli and tui (6 h 55), and
+its packaging validation passed unreviewed; 106 tests. q36 is still the default. Next:
+repeat medium and mixed on e263751.
+
 ## 5. Decide and report
 
 - **Make it the default** (`llamactl use <profile> && llamactl restart`) only
