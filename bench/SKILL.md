@@ -115,15 +115,21 @@ with the **watch-agent-build** skill.
 ```bash
 B=~/Projects/bench/task6-<date>; mkdir -p $B/watch/{reports,logs}
 git clone -q ~/Projects/tools/personal-kanban $B/kanban-<profile>
-cd $B/kanban-<profile> && git checkout -q -B main 9b9b617 && git remote remove origin
-# core only: Context + "## Checkpoint: core" (lines 1-350 of SPEC.md at 9b9b617)
-git show 9b9b617:SPEC.md | sed -n '1,350p' > SPEC.md && git commit -qam "bench: spec cut to core"
+cd $B/kanban-<profile> && git checkout -q -B main e263751 && git remote remove origin
+# core only: Context + "## Checkpoint: core" (lines 1-350 of SPEC.md at e263751)
+git show e263751:SPEC.md | sed -n '1,350p' > SPEC.md && git commit -qam "bench: spec cut to core"
 llamactl use <profile> && llamactl restart
 nohup caffeinate -i pi-implement SPEC.md > $B/watch/logs/<profile>.out 2>&1 &
 ```
 
 - Never work in the real repo. Each copy has no remote. Reset point: the
-  "spec cut" commit.
+  "spec cut" commit (core) or e263751 (full build).
+- The spec is pinned at e263751 (local branch `bench-task6`: 9b9b617 plus a
+  validation fix). Record it in the `spec` column. Rows with `9b9b617` used the
+  pre-fix spec: its cli and packaging validation blocks span lines, but
+  pi-orchestrator runs each validation line in its own `sh -c`, so the pre-check
+  on those checkpoints could never pass. Core is unaffected. Full builds on
+  9b9b617 that reached cli are not comparable on cli time with later ones.
 - Start with `core`. The full build (the whole SPEC.md, gate `just validate`;
   the original took ~11 h) is only for the winner, overnight.
 - The real log is the pi session JSONL:
